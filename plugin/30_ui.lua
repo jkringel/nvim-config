@@ -81,7 +81,7 @@ require('todo-comments').setup { signs = false }
 
 vim.pack.add { 'https://github.com/nvim-mini/mini.nvim' }
 require('mini.icons').setup()
--- For plugins that expect nvim-web-devicons (telescope, oil)
+-- For plugins that expect nvim-web-devicons (oil)
 MiniIcons.mock_nvim_web_devicons()
 require('mini.ai').setup {
   -- an/in are Neovim's treesitter incremental selection, see `:help treesitter-incremental-selection`

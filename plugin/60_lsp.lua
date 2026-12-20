@@ -2,7 +2,7 @@
 -- Which servers run, plus keymaps for every attached server. Per-server settings are in
 -- after/lsp/<name>.lua, project detection for JS/TS servers in plugin/61_lsp_javascript.lua,
 -- Java's jdtls in plugin/62_lsp_java.lua, and the picker-based LSP maps (grr, grd, ...) in
--- plugin/40_telescope.lua.
+-- plugin/40_picker.lua.
 
 vim.pack.add { 'https://github.com/j-hui/fidget.nvim' }
 require('fidget').setup {}
