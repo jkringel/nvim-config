@@ -76,9 +76,6 @@ vim.pack.add { 'https://github.com/folke/tokyonight.nvim' }
 require('tokyonight').setup { styles = { comments = { italic = false } } }
 vim.cmd.colorscheme 'tokyonight-night'
 
-vim.pack.add { 'https://github.com/folke/todo-comments.nvim' }
-require('todo-comments').setup { signs = false }
-
 vim.pack.add { 'https://github.com/nvim-mini/mini.nvim' }
 require('mini.icons').setup()
 -- For plugins that expect nvim-web-devicons (oil)
