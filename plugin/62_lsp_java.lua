@@ -21,6 +21,11 @@ vim.api.nvim_create_autocmd('FileType', {
     --   unzip -j /tmp/java-debug.vsix 'extension/server/*.jar' -d ~/.local/share/nvim/java-debug
     local bundles = vim.fn.glob(vim.fn.stdpath 'data' .. '/java-debug/com.microsoft.java.debug.plugin-*.jar', true, true)
 
+    -- The Eclipse formatter profile our builds run through Spotless. To install or update it, extract it from
+    -- the formatter jar that the base POM's spotless-maven-plugin depends on:
+    --   unzip -p <formatter jar> '*/base-style.xml' > ~/.local/share/nvim/java-format/style.xml
+    local style_file = vim.fn.stdpath 'data' .. '/java-format/style.xml'
+
     jdtls.start_or_attach {
       cmd = {
         'jdtls',
@@ -39,6 +44,8 @@ vim.api.nvim_create_autocmd('FileType', {
           -- Limit workspace symbols, references, and call hierarchy to project sources. With the default
           -- (`all`), short workspace-symbol queries also match every type in the Maven JARs and JDK.
           search = { scope = 'projectOnly' },
+          -- Off without the style file, rather than formatting with Eclipse's defaults
+          format = { enabled = vim.uv.fs_stat(style_file) ~= nil, settings = { url = vim.uri_from_fname(style_file) } },
           configuration = {
             -- The services target Java 11 (the IntelliJ run configs pin JRE 11) but jdtls runs on brew's openjdk (cmd above).
             -- Without this mapping the JavaSE-11 execution environment falls back to that JDK and debug

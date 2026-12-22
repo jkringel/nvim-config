@@ -2,7 +2,6 @@
 
 vim.pack.add { 'https://github.com/stevearc/conform.nvim' }
 require('conform').setup {
-  notify_on_error = false,
   format_on_save = function(bufnr)
     local disable_filetypes = { java = true }
     if disable_filetypes[vim.bo[bufnr].filetype] then return nil end
@@ -12,7 +11,6 @@ require('conform').setup {
     lsp_format = 'fallback',
   },
   formatters_by_ft = {
-    java = { 'spotless' },
     -- Prettier only in repos that use it (see require_cwd below). No LSP fallback, so repos without
     -- Prettier aren't reformatted by the TypeScript server's own style.
     javascript = { 'prettierd', lsp_format = 'never' },
@@ -26,14 +24,6 @@ require('conform').setup {
   formatters = {
     -- Skip projects with no Prettier config file or "prettier" key in package.json
     prettierd = { require_cwd = true },
-    spotless = {
-      command = 'mvnd',
-      -- `spotlessFiles` takes Java regexes matched against absolute paths, so quote the
-      -- filename with \Q...\E rather than escaping it (vim.pesc would emit Lua escapes).
-      args = function(_, ctx) return { 'spotless:apply', '-DspotlessFiles=\\Q' .. ctx.filename .. '\\E', '-q' } end,
-      stdin = false,
-      cwd = require('conform.util').root_file { 'pom.xml' },
-    },
   },
 }
 
