@@ -60,8 +60,25 @@ local function enclosing_method()
   end
 end
 
--- Run `mvn test` in the buffer's module (nearest pom.xml), optionally
+-- Topmost directory with a pom.xml between `module_dir` and the repo root
+---@param module_dir string
+---@return string
+local function reactor_root(module_dir)
+  local root = module_dir
+  local repo = vim.fs.root(module_dir, '.git')
+  if not repo or repo == module_dir then return root end
+  for dir in vim.fs.parents(module_dir) do
+    if vim.uv.fs_stat(dir .. '/pom.xml') then root = dir end
+    if dir == repo then break end
+  end
+  return root
+end
+
+-- Run `mvn test` for the buffer's module (nearest pom.xml), optionally
 -- restricted to a surefire selector ("Class" or "Class#method").
+-- With a selector it runs from the reactor root with -am, so sibling modules are built from the working
+-- tree instead of coming from ~/.m2. Without one, -am would also run every sibling's tests, so it runs in
+-- the module alone and uses the siblings last installed in ~/.m2.
 ---@param selector string | nil
 local function run_test(selector)
   local module_dir = vim.fs.root(0, 'pom.xml')
@@ -69,9 +86,15 @@ local function run_test(selector)
     vim.notify('No pom.xml found above ' .. vim.api.nvim_buf_get_name(0), vim.log.levels.ERROR)
     return
   end
-  local cmd = { mvn, 'test' }
-  if selector then table.insert(cmd, '-Dtest=' .. selector) end
-  run_in_split(cmd, module_dir)
+  if not selector then return run_in_split({ mvn, 'test' }, module_dir) end
+
+  local root = reactor_root(module_dir)
+  local cmd = { mvn, 'test', '-Dtest=' .. selector }
+  if root ~= module_dir then
+    -- The siblings have no test matching the selector, which surefire otherwise treats as a failure
+    vim.list_extend(cmd, { '-pl', vim.fs.relpath(root, module_dir), '-am', '-Dsurefire.failIfNoSpecifiedTests=false' })
+  end
+  run_in_split(cmd, root)
 end
 
 -- Keymaps are java-only: buffer-local, set on FileType (plus <leader>tl in the test split above)
