@@ -102,3 +102,7 @@ require('oil').setup {
   win_options = { signcolumn = 'yes' },
 }
 vim.keymap.set('n', '-', '<CMD>Oil<CR>', { desc = 'Open parent directory' })
+
+-- Bundled with Neovim but not loaded by default
+vim.cmd.packadd 'nvim.undotree'
+vim.keymap.set('n', '<leader>u', '<cmd>Undotree<CR>', { desc = 'Toggle [U]ndo tree' })
