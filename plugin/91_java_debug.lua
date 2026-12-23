@@ -119,10 +119,44 @@ dap.listeners.on_config['jdtls-prepare'] = function(config)
   return config
 end
 
+-- java-debug reports a successful disconnect but leaves the launched app running, still holding its ports. So quit
+-- also stops the app: SIGTERM once the debugger has detached, which lets shutdown hooks run, then report the result.
+---@type integer | nil job of the last launched app
+local app_job
+dap.listeners.after.event_initialized['track-app'] = function(session)
+  app_job = session.term_buf and vim.api.nvim_buf_is_valid(session.term_buf) and vim.b[session.term_buf].terminal_job_id or nil
+end
+
+local function quit()
+  local job = app_job
+  local function running() return job ~= nil and vim.fn.jobwait({ job }, 0)[1] == -1 end
+
+  local function stop_app()
+    if not running() then return vim.notify 'Debug: nothing running' end
+    local pid = vim.fn.jobpid(job)
+    vim.notify('Debug: stopping (pid ' .. pid .. ')...')
+    vim.uv.kill(pid, 'sigterm')
+    local checks = 0
+    local function check()
+      checks = checks + 1
+      if not running() then return vim.notify 'Debug: stopped' end
+      if checks == 75 then return vim.notify('Debug: still running after 15s, pid ' .. pid, vim.log.levels.WARN) end
+      vim.defer_fn(check, 200)
+    end
+    check()
+  end
+
+  if dap.session() then
+    dap.terminate { on_done = vim.schedule_wrap(stop_app) }
+  else
+    stop_app()
+  end
+end
+
 local map = function(keys, fn, desc) vim.keymap.set('n', keys, fn, { desc = desc }) end
 map('<leader>dc', dap.continue, 'Debug: [C]ontinue, or pick a run config')
 map('<leader>dl', dap.run_last, 'Debug: re-run [L]ast config')
-map('<leader>dq', dap.terminate, 'Debug: [Q]uit session')
+map('<leader>dq', quit, 'Debug: [Q]uit session and stop the app')
 map('<leader>db', dap.toggle_breakpoint, 'Debug: toggle [B]reakpoint')
 map('<leader>dB', function() dap.set_breakpoint(vim.fn.input 'Breakpoint condition: ') end, 'Debug: conditional [B]reakpoint')
 map('<leader>di', dap.step_into, 'Debug: step [I]nto')
