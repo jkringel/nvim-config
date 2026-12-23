@@ -43,7 +43,7 @@ dap.providers.configs['dap.launch.json'] = nil
 -- [[ IntelliJ run configurations as launch configs ]]
 -- Every Java repo ships `.run/*.run.xml` Application configs, and IntelliJ is where the team maintains
 -- them. Rather than mirror them in launch.json, read them on every `dap.continue()` so edits and new
--- configs show up without a reload. Across ~240 configs in the workspace java-debug only needs six
+-- configs show up without a reload. Across ~240 configs in the workspace java-debug only needs seven
 -- fields; plugin extension blocks (AWS toolkit "current connection", EnvFile, coverage) are ignored,
 -- so AWS credentials must come from the shell.
 local JDK11 = '/Library/Java/JavaVirtualMachines/temurin-11.jdk/Contents/Home'
@@ -75,8 +75,9 @@ local function parse_run_xml(path, root)
     request = 'launch',
     name = xml:match '<configuration [^>]-name="([^"]*)"',
     mainClass = option 'MAIN_CLASS_NAME',
-    projectName = xml:match '<module name="([^"]*)"', -- IntelliJ module name == Maven artifactId == jdtls project name
+    projectName = xml:match '<module name="([^"]*)"', -- IntelliJ module name == Maven artifactId; see on_config below
     args = option 'PROGRAM_PARAMETERS' or '',
+    vmArgs = option 'VM_PARAMETERS',
     env = env,
     cwd = option 'WORKING_DIRECTORY' or root,
     javaExec = (jre and jre:find('11', 1, true)) and JDK11 .. '/bin/java' or nil,
@@ -92,6 +93,30 @@ dap.providers.configs['intellij-run'] = function(bufnr)
     if config then table.insert(configs, config) end
   end
   return configs
+end
+
+-- Before a launch: build, like the `Make` step in the IntelliJ configs (nvim-jdtls doesn't, and a workspace jdtls
+-- hasn't built yet fails with ClassNotFoundException), then fix up the project name.
+-- jdtls names a project after its artifactId or, in workspaces imported by newer versions, `<groupId>-<artifactId>`.
+-- If it rejects the artifactId, use the longer name it wrote to the module's .project file.
+dap.listeners.on_config['jdtls-prepare'] = function(config)
+  local client = config.type == 'java' and config.request == 'launch' and config.projectName and vim.lsp.get_clients({ name = 'jdtls', bufnr = 0 })[1]
+  if not client then return config end
+  client:request_sync('java/buildWorkspace', false, 60000)
+
+  local request = { command = 'vscode.java.resolveClasspath', arguments = { config.mainClass, config.projectName } }
+  local response = client:request_sync('workspace/executeCommand', request, 10000)
+  if not (response and response.err and response.err.message:find('not a valid java project', 1, true)) then return config end
+
+  config = vim.deepcopy(config)
+  for _, path in ipairs(vim.fn.glob(client.root_dir .. '/**/.project', true, true)) do
+    local name = table.concat(vim.fn.readfile(path), '\n'):match '<name>([^<]+)</name>'
+    if name and vim.endswith(name, '-' .. config.projectName) then
+      config.projectName = name
+      break
+    end
+  end
+  return config
 end
 
 local map = function(keys, fn, desc) vim.keymap.set('n', keys, fn, { desc = desc }) end
